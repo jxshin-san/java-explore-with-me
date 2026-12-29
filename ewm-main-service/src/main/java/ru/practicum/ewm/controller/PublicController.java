@@ -59,7 +59,7 @@ public class PublicController {
             @RequestParam(defaultValue = "10") int size,
             HttpServletRequest request) {
         return service.getPublicEvents(text, categories, paid, rangeStart, rangeEnd, onlyAvailable, sort, from, size,
-                request.getRemoteAddr()
+                clientIp(request)
         );
     }
 
@@ -67,6 +67,16 @@ public class PublicController {
     public EventFullDto getEvent(
             @PathVariable Long id,
             HttpServletRequest request) {
-        return service.getPublicEvent(id, request.getRemoteAddr());
+        return service.getPublicEvent(id, clientIp(request));
+    }
+
+    private String clientIp(HttpServletRequest request) {
+        String forwardedFor = request.getHeader("X-Forwarded-For");
+
+        if (forwardedFor != null && !forwardedFor.isBlank()) {
+            return forwardedFor.split(",")[0].trim();
+        }
+
+        return request.getRemoteAddr();
     }
 }

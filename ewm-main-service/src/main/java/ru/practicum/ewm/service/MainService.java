@@ -169,7 +169,7 @@ public class MainService {
         LocalDateTime eventDate = parseDate(dto.eventDate());
 
         if (eventDate.isBefore(LocalDateTime.now().plusHours(2))) {
-            throw new ConflictException(
+            throw new BadRequestException(
                     "Event date must be at least two hours in the future"
             );
         }
@@ -279,7 +279,7 @@ public class MainService {
             LocalDateTime date = parseDate(dto.eventDate());
 
             if (date.isBefore(LocalDateTime.now().plusHours(2))) {
-                throw new ConflictException(
+                throw new BadRequestException(
                         "Event date must be at least two hours in the future"
                 );
             }
@@ -357,7 +357,7 @@ public class MainService {
             LocalDateTime date = parseDate(dto.eventDate());
 
             if (date.isBefore(LocalDateTime.now().plusHours(1))) {
-                throw new ConflictException(
+                throw new BadRequestException(
                         "Event date must be at least one hour from publication"
                 );
             }
@@ -391,7 +391,7 @@ public class MainService {
             }
 
             if (event.getEventDate().isBefore(LocalDateTime.now().plusHours(1))) {
-                throw new ConflictException(
+                throw new BadRequestException(
                         "Event date must be at least one hour from publication"
                 );
             }
