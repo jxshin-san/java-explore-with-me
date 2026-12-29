@@ -1,14 +1,46 @@
 services:
   stats-server:
+    build:
+      context: .
+      dockerfile: stats-server/Dockerfile
     ports:
       - "9090:9090"
+    depends_on:
+      stats-db:
+        condition: service_healthy
+    environment:
+      SPRING_DATASOURCE_URL: jdbc:postgresql://stats-db:5432/stats
+      SPRING_DATASOURCE_USERNAME: stats
+      SPRING_DATASOURCE_PASSWORD: stats
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:9090/actuator/health"]
+      interval: 10s
+      timeout: 5s
+      retries: 10
 
   stats-db:
     image: postgres:16.1
+    ports:
+      - "6541:5432"
+    environment:
+      POSTGRES_DB: stats
+      POSTGRES_USER: stats
+      POSTGRES_PASSWORD: stats
+    volumes:
+      - stats-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U stats -d stats"]
+      interval: 5s
+      timeout: 5s
+      retries: 10
 
   ewm-service:
+    build:
+      context: .
+      dockerfile: ewm-main-service/Dockerfile
     ports:
       - "8080:8080"
+    profiles: ["full"]
 
-  ewm-db:
-    image: postgres:16.1
+volumes:
+  stats-data:
