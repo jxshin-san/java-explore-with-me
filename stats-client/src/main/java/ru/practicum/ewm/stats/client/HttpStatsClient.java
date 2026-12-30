@@ -25,16 +25,25 @@ public class HttpStatsClient implements StatsClient {
         return restTemplate.postForObject(serverUrl + "/hit", hit, EndpointHitDto.class);
     }
 
+
     @Override
     public List<ViewStatsDto> getStats(LocalDateTime start, LocalDateTime end, List<String> uris, boolean unique) {
-        UriComponentsBuilder builder = UriComponentsBuilder.fromHttpUrl(serverUrl + "/stats")
+        UriComponentsBuilder builder = UriComponentsBuilder
+                .fromHttpUrl(serverUrl + "/stats")
                 .queryParam("start", start.format(FORMATTER))
                 .queryParam("end", end.format(FORMATTER))
                 .queryParam("unique", unique);
-        if (uris != null) {
+        if (uris != null && !uris.isEmpty()) {
             uris.forEach(uri -> builder.queryParam("uris", uri));
         }
-        ViewStatsDto[] result = restTemplate.getForObject(builder.encode().toUriString(), ViewStatsDto[].class);
+        String url = builder.build()
+                .encode()
+                .toUriString();
+        ViewStatsDto[] result = restTemplate.getForObject(
+                url,
+                ViewStatsDto[].class
+        );
         return result == null ? List.of() : Arrays.asList(result);
     }
+
 }
