@@ -35,11 +35,11 @@
       "value": "999999999"
     },
     {
-      "key": "commentId",
+      "key": "ewmCommentId",
       "value": ""
     },
     {
-      "key": "secondCommentId",
+      "key": "ewmSecondCommentId",
       "value": ""
     },
     {
@@ -79,7 +79,7 @@
               "const data = pm.response.json();",
               "pm.test('Response contains comment fields', function () { pm.expect(data).to.have.all.keys('id', 'text', 'authorId', 'authorName', 'eventId', 'createdOn', 'updatedOn'); });",
               "pm.test('Created text is returned', function () { pm.expect(data.text).to.eql('Первый комментарий для проверки'); });",
-              "pm.collectionVariables.set('commentId', data.id);",
+              "pm.test('Created comment id is saved', function () { pm.expect(data.id).to.exist; pm.expect(String(data.id)).to.match(/^\\d+$/); });\npm.collectionVariables.set('ewmCommentId', String(data.id));",
               "pm.collectionVariables.set('createdOn', data.createdOn);"
             ]
           }
@@ -115,8 +115,8 @@
             "exec": [
               "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
               "const data = pm.response.json();",
-              "pm.collectionVariables.set('secondCommentId', data.id);",
-              "pm.test('Second comment has a different id', function () { pm.expect(data.id).not.to.eql(Number(pm.collectionVariables.get('commentId'))); });"
+              "pm.test('Created comment id is saved', function () { pm.expect(data.id).to.exist; pm.expect(String(data.id)).to.match(/^\\d+$/); });\npm.collectionVariables.set('ewmSecondCommentId', String(data.id));",
+              "pm.test('Second comment has a different id', function () { pm.expect(data.id).not.to.eql(Number(pm.collectionVariables.get('ewmCommentId'))); });"
             ]
           }
         }
@@ -138,7 +138,7 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const data = pm.response.json();",
               "pm.test('Response is an array', function () { pm.expect(data).to.be.an('array'); });",
-              "pm.test('Both created comments are present', function () { const ids = data.map(x => x.id); pm.expect(ids).to.include(Number(pm.collectionVariables.get('commentId'))); pm.expect(ids).to.include(Number(pm.collectionVariables.get('secondCommentId'))); });",
+              "pm.test('Both created comments are present', function () { const ids = data.map(x => x.id); pm.expect(ids).to.include(Number(pm.collectionVariables.get('ewmCommentId'))); pm.expect(ids).to.include(Number(pm.collectionVariables.get('ewmSecondCommentId'))); });",
               "pm.test('Comments are sorted newest first', function () { for (let i = 1; i < data.length; i++) { const prev = data[i - 1], cur = data[i]; pm.expect(prev.createdOn > cur.createdOn || (prev.createdOn === cur.createdOn && prev.id >= cur.id)).to.eql(true); } });"
             ]
           }
@@ -182,7 +182,7 @@
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const data = pm.response.json();",
               "pm.test('Offset returns at most one comment', function () { pm.expect(data.length).to.be.at.most(1); });",
-              "pm.test('Offset skips the first comment when enough data exists', function () { if (data.length === 1) pm.expect(data[0].id).not.to.eql(Number(pm.collectionVariables.get('secondCommentId'))); });"
+              "pm.test('Offset skips the first comment when enough data exists', function () { if (data.length === 1) pm.expect(data[0].id).not.to.eql(Number(pm.collectionVariables.get('ewmSecondCommentId'))); });"
             ]
           }
         }
@@ -193,7 +193,7 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/comments/{{commentId}}"
+        "url": "{{baseUrl}}/comments/{{ewmCommentId}}"
       },
       "event": [
         {
@@ -203,7 +203,7 @@
             "exec": [
               "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
               "const data = pm.response.json();",
-              "pm.test('Comment id matches', function () { pm.expect(data.id).to.eql(Number(pm.collectionVariables.get('commentId'))); });",
+              "pm.test('Comment id matches', function () { pm.expect(data.id).to.eql(Number(pm.collectionVariables.get('ewmCommentId'))); });",
               "pm.test('Author and event are present', function () { pm.expect(data.authorId).to.be.a('number'); pm.expect(data.eventId).to.eql(Number(pm.collectionVariables.get('eventId'))); });"
             ]
           }
@@ -220,7 +220,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}",
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{ewmCommentId}}",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"text\": \"Обновлённый комментарий\"\n}",
@@ -331,7 +331,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}",
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{ewmCommentId}}",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"text\": \"   \"\n}",
@@ -364,7 +364,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}",
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{ewmCommentId}}",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"text\": \"{{longText}}\"\n}",
@@ -463,7 +463,7 @@
             "value": "application/json"
           }
         ],
-        "url": "{{baseUrl}}/users/{{otherUserId}}/comments/{{commentId}}",
+        "url": "{{baseUrl}}/users/{{otherUserId}}/comments/{{ewmCommentId}}",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"text\": \"Попытка изменить чужой комментарий\"\n}",
@@ -491,7 +491,7 @@
       "request": {
         "method": "DELETE",
         "header": [],
-        "url": "{{baseUrl}}/users/{{otherUserId}}/comments/{{commentId}}"
+        "url": "{{baseUrl}}/users/{{otherUserId}}/comments/{{ewmCommentId}}"
       },
       "event": [
         {
@@ -666,9 +666,19 @@
       "request": {
         "method": "DELETE",
         "header": [],
-        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}"
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{ewmCommentId}}"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get('ewmCommentId');",
+              "if (!id || !String(id).trim()) { throw new Error('Переменная ewmCommentId пуста. Проверьте успешное создание комментария в предыдущих запросах.'); }"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -685,9 +695,19 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/comments/{{commentId}}"
+        "url": "{{baseUrl}}/comments/{{ewmCommentId}}"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get('ewmCommentId');",
+              "if (!id || !String(id).trim()) { throw new Error('Переменная ewmCommentId пуста. Проверьте успешное создание комментария в предыдущих запросах.'); }"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -704,9 +724,19 @@
       "request": {
         "method": "DELETE",
         "header": [],
-        "url": "{{baseUrl}}/users/{{userId}}/comments/{{secondCommentId}}"
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{ewmSecondCommentId}}"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get('ewmSecondCommentId');",
+              "if (!id || !String(id).trim()) { throw new Error('Переменная ewmSecondCommentId пуста. Проверьте успешное создание комментария в предыдущих запросах.'); }"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
@@ -723,9 +753,19 @@
       "request": {
         "method": "GET",
         "header": [],
-        "url": "{{baseUrl}}/comments/{{secondCommentId}}"
+        "url": "{{baseUrl}}/comments/{{ewmSecondCommentId}}"
       },
       "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "const id = pm.collectionVariables.get('ewmSecondCommentId');",
+              "if (!id || !String(id).trim()) { throw new Error('Переменная ewmSecondCommentId пуста. Проверьте успешное создание комментария в предыдущих запросах.'); }"
+            ]
+          }
+        },
         {
           "listen": "test",
           "script": {
