@@ -51,6 +51,7 @@ services:
       SPRING_DATASOURCE_USERNAME: ewm
       SPRING_DATASOURCE_PASSWORD: ewm
       STATS_SERVER_URL: http://stats-server:9090
+      SPRING_PROFILES_ACTIVE: feature-test
     healthcheck:
       test: ["CMD-SHELL", "bash -c '</dev/tcp/localhost/8080'"]
       interval: 10s

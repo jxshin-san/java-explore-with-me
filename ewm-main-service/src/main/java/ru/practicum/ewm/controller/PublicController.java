@@ -7,11 +7,13 @@ import org.springframework.web.bind.annotation.GetMapping;
 import org.springframework.web.bind.annotation.PathVariable;
 import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
+import ru.practicum.ewm.dto.CommentDto;
 import ru.practicum.ewm.dto.CategoryDto;
 import ru.practicum.ewm.dto.CompilationDto;
 import ru.practicum.ewm.dto.EventFullDto;
 import ru.practicum.ewm.dto.EventShortDto;
 import ru.practicum.ewm.dto.EventSort;
+import ru.practicum.ewm.service.CommentService;
 import ru.practicum.ewm.service.MainService;
 
 import java.util.List;
@@ -21,6 +23,7 @@ import java.util.List;
 public class PublicController {
 
     private final MainService service;
+    private final CommentService commentService;
 
     @GetMapping("/categories")
     public List<CategoryDto> getCategories(
@@ -69,6 +72,20 @@ public class PublicController {
             @PathVariable Long id,
             HttpServletRequest request) {
         return service.getPublicEvent(id, clientIp(request));
+    }
+
+    @GetMapping("/events/{eventId}/comments")
+    public List<CommentDto> getEventComments(
+            @PathVariable Long eventId,
+            @RequestParam(defaultValue = "0") int from,
+            @RequestParam(defaultValue = "10") int size
+    ) {
+        return commentService.getEventComments(eventId, from, size);
+    }
+
+    @GetMapping("/comments/{commentId}")
+    public CommentDto getComment(@PathVariable Long commentId) {
+        return commentService.getComment(commentId);
     }
 
     private String clientIp(HttpServletRequest request) {
