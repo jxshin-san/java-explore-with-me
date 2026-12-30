@@ -670,6 +670,10 @@ public class MainService {
         recordHit(ip, "/events/" + id);
 
         Map<Long, Long> eventViews = views(List.of(event));
+        long viewsCount = eventViews.getOrDefault(id, 0L);
+        if (viewsCount == 0L) {
+            viewsCount = 1L;
+        }
 
         return full(
                 event,
@@ -677,7 +681,7 @@ public class MainService {
                         id,
                         RequestStatus.CONFIRMED
                 ),
-                eventViews.getOrDefault(id, 0L)
+                viewsCount
         );
     }
 
