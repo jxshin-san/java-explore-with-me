@@ -1,7 +1,8 @@
 {
   "info": {
     "_postman_id": "b2b7a80e-3c1e-4a71-9f25-6f2d2f0a8d41",
-    "name": "Explore With Me — Comments",
+    "name": "Explore With Me — Comments (functional tests)",
+    "description": "Проверка CRUD, валидации, прав автора, сортировки и пагинации. Запускайте запросы по порядку через Collection Runner. Перед запуском укажите существующие userId и опубликованный eventId. Для негативных сценариев используются заведомо отсутствующие ID. Для проверки события не в статусе PUBLISHED создайте/подготовьте такое событие и отдельно выполните POST/GET с его ID: оба публичных сценария должны вернуть 404.",
     "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
   },
   "variable": [
@@ -18,13 +19,37 @@
       "value": "1"
     },
     {
+      "key": "otherUserId",
+      "value": "2"
+    },
+    {
+      "key": "missingUserId",
+      "value": "999999999"
+    },
+    {
+      "key": "missingEventId",
+      "value": "999999999"
+    },
+    {
+      "key": "missingCommentId",
+      "value": "999999999"
+    },
+    {
       "key": "commentId",
+      "value": ""
+    },
+    {
+      "key": "secondCommentId",
+      "value": ""
+    },
+    {
+      "key": "longText",
       "value": ""
     }
   ],
   "item": [
     {
-      "name": "Create comment",
+      "name": "01 — Create first comment",
       "request": {
         "method": "POST",
         "header": [
@@ -33,16 +58,16 @@
             "value": "application/json"
           }
         ],
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{eventId}}/comments",
         "body": {
           "mode": "raw",
-          "raw": "{\n  \"text\": \"Отличное мероприятие!\"\n}",
+          "raw": "{\n  \"text\": \"Первый комментарий для проверки\"\n}",
           "options": {
             "raw": {
               "language": "json"
             }
           }
-        },
-        "url": "{{baseUrl}}/users/{{userId}}/events/{{eventId}}/comments"
+        }
       },
       "event": [
         {
@@ -50,17 +75,58 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 201', function () { pm.response.to.have.status(201); });",
-              "if (pm.response.code === 201) { pm.collectionVariables.set('commentId', pm.response.json().id); }"
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.test('Response contains comment fields', function () { pm.expect(data).to.have.all.keys('id', 'text', 'authorId', 'authorName', 'eventId', 'createdOn', 'updatedOn'); });",
+              "pm.test('Created text is returned', function () { pm.expect(data.text).to.eql('Первый комментарий для проверки'); });",
+              "pm.collectionVariables.set('commentId', data.id);",
+              "pm.collectionVariables.set('createdOn', data.createdOn);"
             ]
           }
         }
       ]
     },
     {
-      "name": "Get event comments",
+      "name": "02 — Create second comment",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{eventId}}/comments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Второй комментарий для проверки сортировки\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 201', function () { pm.response.to.have.status(201); });",
+              "const data = pm.response.json();",
+              "pm.collectionVariables.set('secondCommentId', data.id);",
+              "pm.test('Second comment has a different id', function () { pm.expect(data.id).not.to.eql(Number(pm.collectionVariables.get('commentId'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "03 — Get comments: newest first",
       "request": {
         "method": "GET",
+        "header": [],
         "url": "{{baseUrl}}/events/{{eventId}}/comments?from=0&size=10"
       },
       "event": [
@@ -69,17 +135,64 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
-              "pm.test('Response is an array', function () { pm.expect(pm.response.json()).to.be.an('array'); });"
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Response is an array', function () { pm.expect(data).to.be.an('array'); });",
+              "pm.test('Both created comments are present', function () { const ids = data.map(x => x.id); pm.expect(ids).to.include(Number(pm.collectionVariables.get('commentId'))); pm.expect(ids).to.include(Number(pm.collectionVariables.get('secondCommentId'))); });",
+              "pm.test('Comments are sorted newest first', function () { for (let i = 1; i < data.length; i++) { const prev = data[i - 1], cur = data[i]; pm.expect(prev.createdOn > cur.createdOn || (prev.createdOn === cur.createdOn && prev.id >= cur.id)).to.eql(true); } });"
             ]
           }
         }
       ]
     },
     {
-      "name": "Get comment",
+      "name": "04 — Get comments: page size",
       "request": {
         "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/events/{{eventId}}/comments?from=0&size=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Page does not exceed requested size', function () { pm.expect(data.length).to.be.at.most(1); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "05 — Get comments: offset",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/events/{{eventId}}/comments?from=1&size=1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Offset returns at most one comment', function () { pm.expect(data.length).to.be.at.most(1); });",
+              "pm.test('Offset skips the first comment when enough data exists', function () { if (data.length === 1) pm.expect(data[0].id).not.to.eql(Number(pm.collectionVariables.get('secondCommentId'))); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "06 — Get one comment",
+      "request": {
+        "method": "GET",
+        "header": [],
         "url": "{{baseUrl}}/comments/{{commentId}}"
       },
       "event": [
@@ -88,15 +201,17 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
-              "pm.test('Comment id matches', function () { pm.expect(pm.response.json().id).to.eql(Number(pm.collectionVariables.get('commentId'))); });"
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Comment id matches', function () { pm.expect(data.id).to.eql(Number(pm.collectionVariables.get('commentId'))); });",
+              "pm.test('Author and event are present', function () { pm.expect(data.authorId).to.be.a('number'); pm.expect(data.eventId).to.eql(Number(pm.collectionVariables.get('eventId'))); });"
             ]
           }
         }
       ]
     },
     {
-      "name": "Update comment",
+      "name": "07 — Update own comment",
       "request": {
         "method": "PATCH",
         "header": [
@@ -105,6 +220,7 @@
             "value": "application/json"
           }
         ],
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}",
         "body": {
           "mode": "raw",
           "raw": "{\n  \"text\": \"Обновлённый комментарий\"\n}",
@@ -113,8 +229,7 @@
               "language": "json"
             }
           }
-        },
-        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}"
+        }
       },
       "event": [
         {
@@ -122,17 +237,435 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 200', function () { pm.response.to.have.status(200); });",
-              "pm.test('Text was updated', function () { pm.expect(pm.response.json().text).to.eql('Обновлённый комментарий'); });"
+              "pm.test('HTTP 200', function () { pm.response.to.have.status(200); });",
+              "const data = pm.response.json();",
+              "pm.test('Text was updated', function () { pm.expect(data.text).to.eql('Обновлённый комментарий'); });",
+              "pm.test('Updated timestamp is returned', function () { pm.expect(data.updatedOn).to.be.a('string').and.not.empty; });"
             ]
           }
         }
       ]
     },
     {
-      "name": "Delete comment",
+      "name": "08 — Reject blank comment text",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{eventId}}/comments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"   \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "09 — Reject comment text over 2000 chars",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{eventId}}/comments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"{{longText}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('longText', 'x'.repeat(2001));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "10 — Reject update with blank text",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"   \"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "11 — Reject update over 2000 chars",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"{{longText}}\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "prerequest",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.collectionVariables.set('longText', 'x'.repeat(2001));"
+            ]
+          }
+        },
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "12 — Reject negative offset",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/events/{{eventId}}/comments?from=-1&size=10"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "13 — Reject zero page size",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/events/{{eventId}}/comments?from=0&size=0"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "14 — Reject negative page size",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/events/{{eventId}}/comments?from=0&size=-1"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 400', function () { pm.response.to.have.status(400); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "15 — Reject update by another user",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{otherUserId}}/comments/{{commentId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Попытка изменить чужой комментарий\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "16 — Reject delete by another user",
       "request": {
         "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/users/{{otherUserId}}/comments/{{commentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "17 — Reject missing user on create",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{missingUserId}}/events/{{eventId}}/comments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Комментарий\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "18 — Reject missing event on create",
+      "request": {
+        "method": "POST",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{userId}}/events/{{missingEventId}}/comments",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Комментарий\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "19 — ",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/events/{{missingEventId}}/comments"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "20 — Reject missing comment",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/comments/{{missingCommentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "21 — Reject update of missing comment",
+      "request": {
+        "method": "PATCH",
+        "header": [
+          {
+            "key": "Content-Type",
+            "value": "application/json"
+          }
+        ],
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{missingCommentId}}",
+        "body": {
+          "mode": "raw",
+          "raw": "{\n  \"text\": \"Комментарий\"\n}",
+          "options": {
+            "raw": {
+              "language": "json"
+            }
+          }
+        }
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "22 — Reject delete of missing comment",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{missingCommentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "23 — Delete own comment",
+      "request": {
+        "method": "DELETE",
+        "header": [],
         "url": "{{baseUrl}}/users/{{userId}}/comments/{{commentId}}"
       },
       "event": [
@@ -141,7 +674,64 @@
           "script": {
             "type": "text/javascript",
             "exec": [
-              "pm.test('Status code is 204', function () { pm.response.to.have.status(204); });"
+              "pm.test('HTTP 204', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "24 — Deleted comment is not found",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/comments/{{commentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "25 — Delete second test comment",
+      "request": {
+        "method": "DELETE",
+        "header": [],
+        "url": "{{baseUrl}}/users/{{userId}}/comments/{{secondCommentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 204', function () { pm.response.to.have.status(204); });"
+            ]
+          }
+        }
+      ]
+    },
+    {
+      "name": "26 — Second deleted comment is not found",
+      "request": {
+        "method": "GET",
+        "header": [],
+        "url": "{{baseUrl}}/comments/{{secondCommentId}}"
+      },
+      "event": [
+        {
+          "listen": "test",
+          "script": {
+            "type": "text/javascript",
+            "exec": [
+              "pm.test('HTTP 404', function () { pm.response.to.have.status(404); });"
             ]
           }
         }
