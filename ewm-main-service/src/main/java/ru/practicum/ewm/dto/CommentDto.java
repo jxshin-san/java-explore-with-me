@@ -1,4 +1,4 @@
-пшеpackage ru.practicum.ewm.dto;
+package ru.practicum.ewm.dto;
 
 public record CommentDto(
         Long id,
