@@ -26,6 +26,8 @@ public class MainService {
 
     private static final DateTimeFormatter FORMAT =
             DateTimeFormatter.ofPattern("yyyy-MM-dd HH:mm:ss");
+    private static final String MAIN_SERVICE_APP = "ewm-main-service";
+    private static final String EVENTS_URI = "/events";
 
     private final CategoryRepository categories;
     private final UserRepository users;
@@ -251,14 +253,6 @@ public class MainService {
             );
         }
 
-        if (dto.stateAction() != null
-                && !dto.stateAction().equals("SEND_TO_REVIEW")
-                && !dto.stateAction().equals("CANCEL_REVIEW")) {
-            throw new BadRequestException(
-                    "Unknown stateAction: " + dto.stateAction()
-            );
-        }
-
         if (dto.title() != null) {
             event.setTitle(dto.title());
         }
@@ -304,9 +298,9 @@ public class MainService {
             event.setRequestModeration(dto.requestModeration());
         }
 
-        if ("SEND_TO_REVIEW".equals(dto.stateAction())) {
+        if (dto.stateAction() == UserEventAction.SEND_TO_REVIEW) {
             event.setState(EventState.PENDING);
-        } else if ("CANCEL_REVIEW".equals(dto.stateAction())) {
+        } else if (dto.stateAction() == UserEventAction.CANCEL_REVIEW) {
             event.setState(EventState.CANCELED);
         }
 
@@ -328,14 +322,6 @@ public class MainService {
             UpdateEventAdminRequest dto
     ) {
         Event event = event(eventId);
-
-        if (dto.stateAction() != null
-                && !dto.stateAction().equals("PUBLISH_EVENT")
-                && !dto.stateAction().equals("REJECT_EVENT")) {
-            throw new BadRequestException(
-                    "Unknown stateAction: " + dto.stateAction()
-            );
-        }
 
         if (dto.title() != null) {
             event.setTitle(dto.title());
@@ -382,7 +368,7 @@ public class MainService {
             event.setRequestModeration(dto.requestModeration());
         }
 
-        if ("PUBLISH_EVENT".equals(dto.stateAction())) {
+        if (dto.stateAction() == AdminEventAction.PUBLISH_EVENT) {
             if (event.getState() != EventState.PENDING) {
                 throw new ConflictException(
                         "Cannot publish the event because it's not in the right state: "
@@ -399,7 +385,7 @@ public class MainService {
             event.setState(EventState.PUBLISHED);
             event.setPublishedOn(LocalDateTime.now());
 
-        } else if ("REJECT_EVENT".equals(dto.stateAction())) {
+        } else if (dto.stateAction() == AdminEventAction.REJECT_EVENT) {
             if (event.getState() == EventState.PUBLISHED) {
                 throw new ConflictException("Published event cannot be rejected");
             }
@@ -501,7 +487,7 @@ public class MainService {
             String start,
             String end,
             Boolean onlyAvailable,
-            String sort,
+            EventSort sort,
             int from,
             int size,
             String ip
@@ -532,13 +518,7 @@ public class MainService {
             );
         }
 
-        if (sort != null
-                && !sort.equals("EVENT_DATE")
-                && !sort.equals("VIEWS")) {
-            throw new BadRequestException("Unknown sort: " + sort);
-        }
-
-        recordHit(ip, "/events");
+        recordHit(ip, EVENTS_URI);
 
         Specification<Event> spec = (root, query, cb) -> {
             List<Predicate> predicates = new ArrayList<>();
@@ -620,7 +600,7 @@ public class MainService {
             return cb.and(predicates.toArray(Predicate[]::new));
         };
 
-        if (!"VIEWS".equals(sort)) {
+        if (sort != EventSort.VIEWS) {
             List<Event> selected = events.findAll(
                     spec,
                     page(from, size, Sort.by("eventDate").ascending())
@@ -692,7 +672,7 @@ public class MainService {
             statsClient.hit(
                     new EndpointHitDto(
                             null,
-                            "ewm-main-service",
+                            MAIN_SERVICE_APP,
                             uri,
                             ip == null ? "unknown" : ip,
                             date(LocalDateTime.now())
@@ -715,7 +695,7 @@ public class MainService {
         }
 
         List<String> uris = list.stream()
-                .map(event -> "/events/" + event.getId())
+                .map(event -> EVENTS_URI + "/" + event.getId())
                 .toList();
 
         try {
